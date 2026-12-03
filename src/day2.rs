@@ -48,6 +48,7 @@ pub fn print_solution() {
     let pt2 = solve_pt2(&file);
     println!("Part 1: {pt1}");
     println!("Part 2: {pt2}");
+    // println!("Part 2: {:?}", 6 * file.len() - 5);
 }
 
 #[cfg(test)]
