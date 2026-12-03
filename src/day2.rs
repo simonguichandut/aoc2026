@@ -3,22 +3,17 @@ use std::collections::HashMap;
 const BASE_ORDER: &str = "roygbv";
 
 fn distance_map() -> HashMap<(char, char), usize> {
-    let chars: Vec<char> = BASE_ORDER.chars().collect();
-    let mut distance_map: HashMap<(char, char), usize> = HashMap::new();
-    for char1 in chars.clone() {
-        distance_map.insert((char1, char1), 6);
-        for char2 in chars.clone() {
-            if char1 != char2 {
-                let ia = BASE_ORDER.chars().position(|c| c == char1).unwrap();
-                let ib = BASE_ORDER.chars().position(|c| c == char2).unwrap();
-                distance_map.insert((char1, char2), (6 + ib - ia) % 6);
-            }
+    let mut map: HashMap<(char, char), usize> = HashMap::new();
+    for (i, a) in BASE_ORDER.chars().enumerate() {
+        for (j, b) in BASE_ORDER.chars().enumerate() {
+            let distance = if i == j { 6 } else { (6 + j - i) % 6 };
+            map.insert((a, b), distance);
         }
     }
-    distance_map
+    map
 }
 
-fn max_distance(input: &str) -> usize {
+fn total_distance(input: &str) -> usize {
     let mut sum = 0;
     let mut char1 = 'r';
     for i in 0..input.len() {
@@ -30,24 +25,21 @@ fn max_distance(input: &str) -> usize {
 }
 
 fn solve_pt1(input: &str) -> usize {
-    max_distance(&input)
+    total_distance(input)
 }
 
 fn solve_pt2(input: &str) -> usize {
-    let mut counts: HashMap<char, usize> = HashMap::new();
-    for c in input.chars() {
-        *counts.entry(c).or_insert(0) += 1;
-    }
-    let reordered: String = vec![
-        "r".repeat(*counts.get(&'r').unwrap_or(&0)),
-        "v".repeat(*counts.get(&'v').unwrap_or(&0)),
-        "b".repeat(*counts.get(&'b').unwrap_or(&0)),
-        "g".repeat(*counts.get(&'g').unwrap_or(&0)),
-        "y".repeat(*counts.get(&'y').unwrap_or(&0)),
-        "o".repeat(*counts.get(&'o').unwrap_or(&0)),
-    ]
-    .join("");
-    max_distance(&reordered)
+    let sort_order = "rvbgyo";
+    // let sort_order: String = BASE_ORDER.chars().take(1).chain(BASE_ORDER.chars().skip(1).collect::<Vec<_>>().into_iter().rev()).collect(); // does work..!
+    let rank: HashMap<char, usize> = sort_order
+        .chars()
+        .enumerate()
+        .map(|(i, c)| (c, i))
+        .collect();
+    let mut chars = input.chars().collect::<Vec<char>>();
+    chars.sort_by_key(|c| rank.get(c).unwrap_or(&usize::MAX));
+    let reordered: String = chars.into_iter().collect();
+    total_distance(&reordered)
 }
 
 pub fn print_solution() {
