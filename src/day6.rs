@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 fn parse(input: &str) -> HashMap<usize, HashSet<usize>> {
     let mut map: HashMap<usize, HashSet<usize>> = HashMap::new();
@@ -31,10 +31,6 @@ fn solve_pt1(input: &str) -> usize {
             .map(|(&node, _)| node)
             .collect();
 
-        if perimeter.is_empty() {
-            break;
-        }
-
         for neighbors in map.values_mut() {
             neighbors.retain(|x| !perimeter.contains(x));
         }
@@ -46,23 +42,93 @@ fn solve_pt1(input: &str) -> usize {
     *map.keys().next().unwrap()
 }
 
-// Manhattan distance from origin to target given a graph..
-fn manhattan_distance(map: HashMap<usize, HashSet<usize>>, origin: usize, target: usize) -> usize {
-    if map.get(&origin).unwrap().contains(&target) {
-        return 1;
+fn manhattan_distances(map: HashMap<usize, HashSet<usize>>, start: usize) -> [isize; 3] {
+    let mut distances = [None; 3];
+    let mut queue = VecDeque::from([(start, 0)]);
+    let mut visited = HashSet::from([start]);
+    while let Some((node, dist)) = queue.pop_front() {
+        match node {
+            1 => distances[0] = Some(dist),
+            2 => distances[1] = Some(dist),
+            3 => distances[2] = Some(dist),
+            _ => (),
+        }
+
+        if distances.iter().all(Option::is_some) {
+            break;
+        }
+
+        if let Some(neighbors) = map.get(&node) {
+            for &next in neighbors {
+                if visited.insert(next) {
+                    queue.push_back((next, dist + 1));
+                }
+            }
+        }
     }
-    0
+    distances.map(Option::unwrap)
 }
 
-fn solve_pt2(input: &str, coords: Vec<(usize, usize)>, target: usize) -> &str {
+fn solve_pt2(input: &str, coords: [(isize, isize); 3], target: usize) -> String {
+    // Let node 1 be at (x_1,y_1), 2 at (x_2,y_2), 3 at (x_3,y_3) (contained in `coords`).
+    // We are looking for (x_n,y_n) where n is `target`.
+    // Regardless of orientation, the following must be true:
+    // |x_i-x_n| + |y_i-y_n| = d_in
+    // where i={1,2,3} and d_in is the *manhattan distance* from i to n (which we can find via BFS)
+    // There are four possible versions of each equation. Considering only the first two and rearranging terms:
+    // ± x_n ±~ y_n = d_1n ± x_1 ±~ y_1
+    // ±' x_n ±^ y_n = d_1n ±' x_2 ±^ y_2,
+    // where we distinguish ±, ±~, ±', ±^ as independent +/- symbols. In matrix form:
+    // | ±1  ±~1 | | x_n | = | d_1n ± x_1 ±~ y_1 |
+    // | ±'1  ±^1 | | y_n |   | d_2n ±' x_2 ±^ y_2 |
+    // Of the 16 versions of this equation, 8 have non-zero determinant. The possible solutions are:
+    // [x1, y1] = 1/2 [±?A + ±?B, ±?A + ±?B],
+    // where ±? indicates exactly one of those terms is positive or exactly one is negative (8 options),
+    // and A=d_1n ±? x_1 ±? y_1, B=d_2n ±? x_2 ±? y_2, again with the same rule.
+    // The correct solution is the only one that obeys the i=3 equation.
     let map = parse(input);
-    ""
+    let [(x1, y1), (x2, y2), (x3, y3)] = coords;
+    let [d1, d2, d3] = manhattan_distances(map, target);
+    // println!("{d1} {d2} {d3}");
+    let mut possibilities = vec![
+        (
+            -(d1 - x1 + y1) + (d2 + x2 + y2),
+            (d1 - x1 + y1) + (d2 + x2 + y2),
+        ),
+        (
+            (d1 + x1 + y1) - (d2 - x2 + y2),
+            (d1 + x1 + y1) + (d2 - x2 + y2),
+        ),
+        (
+            (d1 + x1 - y1) + (d2 + x2 + y2),
+            -(d1 + x1 - y1) + (d2 + x2 + y2),
+        ),
+        (
+            (d1 + x1 + y1) + (d2 + x2 - y2),
+            (d1 + x1 + y1) - (d2 + x2 - y2),
+        ),
+    ];
+    possibilities.extend(possibilities.clone().iter().map(|(x, y)| (-x, -y)));
+    possibilities
+        .iter_mut()
+        .for_each(|point| *point = (point.0 / 2, point.1 / 2));
+    // println!("{d1} {d2} {d3}");
+    // println!("{:?}", possibilities);
+    for (xn, yn) in possibilities {
+        if (xn - x1).abs() + (yn - y1).abs() == d1
+            && (xn - x2).abs() + (yn - y2).abs() == d2
+            && (xn - x3).abs() + (yn - y3).abs() == d3
+        {
+            return format!("{xn},{yn}");
+        }
+    }
+    "None found".to_string()
 }
 
 pub fn print_solution() {
     let file = std::fs::read_to_string("inputs/6.in").unwrap();
     let pt1 = solve_pt1(&file);
-    let pt2 = solve_pt2(&file, vec![(47, 30), (29, 59), (56, 35)], 2026);
+    let pt2 = solve_pt2(&file, [(47, 30), (29, 59), (56, 35)], 2026);
     println!("Part 1: {pt1}");
     println!("Part 2: {pt2}");
 }
@@ -81,7 +147,7 @@ mod tests {
     #[test]
     fn test_pt2() {
         assert_eq!(
-            solve_pt2(&TEST_INPUT, vec![(11, 20), (10, 22), (12, 20)], 7),
+            solve_pt2(&TEST_INPUT, [(11, 20), (10, 22), (12, 20)], 7),
             "12,22"
         );
     }
